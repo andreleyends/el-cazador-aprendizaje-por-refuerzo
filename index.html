@@ -1,97 +1,64 @@
 <!doctype html>
 <html lang="es">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>El Cazador</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Un superviviente aprende por refuerzo (Q-learning) a escapar de un cazador en una nave espacial.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23080f11'/%3E%3Cellipse cx='14' cy='16' rx='9' ry='6' fill='%23ef6a4c'/%3E%3Ccircle cx='22' cy='15' r='1.6' fill='%23fff0c0'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<style>
-/* Layout: consola de nave — mapa cenital a la izquierda, panel de control y curva de aprendizaje a la derecha. Tema oscuro único (pantalla de monitor). */
-:root {
-  --bg: #0a1214; --panel: #0f1a1d; --line: #1f3236; --fg: #d9e6e3; --muted: #86a09c;
-  --surv: #5cc8e6; --hunt: #ef6a4c; --item: #e9b949; --ok: #7fd08a; --vent: #9b8cd6;
-  --floor: #0d181b; --wall: #16252a; --wall-edge: #3d6168;
-  --f-display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
-  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
-  --f-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
-  color-scheme: dark;
-}
-html, body { background: var(--bg); color: var(--fg); }
-body { font-family: var(--f-body); font-size: 15px; line-height: 1.5;
-  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 24px 40px; }
-.wrap { max-width: 1320px; margin: 0 auto; display: grid; gap: 24px; }
-.eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0; }
-h1 { font-family: var(--f-display); font-size: clamp(32px, 5vw, 48px); line-height: 1; margin: 6px 0 8px; letter-spacing: .02em; text-wrap: balance; }
-h1 span { color: var(--hunt); }
-h2 { font-family: var(--f-display); font-size: 17px; margin: 0 0 10px; letter-spacing: .03em; }
-.lede { margin: 0; max-width: 66ch; color: var(--muted); }
-.layout { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 24px; align-items: start; }
-@media (max-width: 980px) { .layout { grid-template-columns: minmax(0, 1fr); } }
-.stage { display: grid; gap: 10px; min-width: 0; }
-#map { width: 100%; height: auto; aspect-ratio: 32 / 22; max-width: 100%; display: block; border: 1px solid var(--line); border-radius: 6px; background: var(--floor); }
-.hud { display: flex; flex-wrap: wrap; gap: 6px; font-family: var(--f-mono); font-size: 12px; }
-.chip { border: 1px solid var(--line); border-radius: 4px; padding: 3px 8px; color: var(--muted); white-space: nowrap; }
-.chip b { color: var(--fg); font-weight: 500; }
-.chip.h b { color: var(--hunt); }
-.chip.state-CHASE { border-color: var(--hunt); background: color-mix(in srgb, var(--hunt) 15%, transparent); }
-.chip.state-STUNNED { border-color: var(--item); }
-.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); }
-.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
-.side { display: grid; gap: 16px; min-width: 0; }
-.box { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 14px; display: grid; gap: 12px; min-width: 0; }
-.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.label { font-family: var(--f-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); width: 100%; }
-button { font: 500 14px var(--f-body); color: var(--fg); background: transparent; border: 1px solid var(--wall-edge); border-radius: 4px; padding: 7px 12px; cursor: pointer; }
-button:hover:not(:disabled) { border-color: var(--fg); }
-button:disabled { opacity: .4; cursor: default; }
-button[aria-pressed="true"] { background: var(--surv); border-color: var(--surv); color: var(--bg); }
-button.danger { border-color: var(--line); color: var(--muted); }
-button.step { width: 36px; padding: 7px 0; font-family: var(--f-mono); }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--item); outline-offset: 2px; }
-.count { font-family: var(--f-display); font-size: 22px; min-width: 2.2ch; text-align: center; font-variant-numeric: tabular-nums; color: var(--item); }
-.hint { font-size: 13px; color: var(--muted); }
-.toggles { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; }
-.toggles label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
-dl.stats { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 0; font-size: 14px; }
-dl.stats dt { color: var(--muted); }
-dl.stats dd { margin: 0; font-family: var(--f-mono); font-variant-numeric: tabular-nums; text-align: right; }
-#chart { width: 100%; height: 180px; display: block; }
-.how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-@media (max-width: 980px) { .how { grid-template-columns: minmax(0, 1fr); } }
-.how p, .how ul { margin: 0; color: var(--muted); font-size: 14px; }
-.how ul { padding-left: 18px; display: grid; gap: 2px; }
-.how code { font-family: var(--f-mono); font-size: 13px; color: var(--fg); }
-#tests { font-family: var(--f-mono); font-size: 12px; white-space: pre-wrap; margin: 0; }
-</style>
-
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
 <div class="wrap">
-  <header>
-    <p class="eyebrow">Aprendizaje por refuerzo · Q-learning tabular</p>
-    <h1>El <span>Cazador</span></h1>
-    <p class="lede">Un superviviente aprende desde cero a recoger los tickets y escapar de la nave, mientras un cazador lo busca. Los tickets cambian de sitio en cada partida, así que no le sirve memorizar una ruta: tiene que aprender cuándo avanzar, cuándo esconderse, cuándo meterse en una ventilación y cuándo usar un aturdidor.</p>
+  <header class="top">
+    <div>
+      <p class="eyebrow">Aprendizaje por refuerzo · Q-learning tabular</p>
+      <h1>El <span>Cazador</span></h1>
+      <p class="lede">Un superviviente aprende desde cero a recoger los tickets y salir de la nave mientras un cazador lo acecha en la oscuridad. Mira cómo aprende, revisa lo que piensa en cada momento o toma el control y compite contra él.</p>
+    </div>
   </header>
 
   <div class="layout">
-    <section class="stage" aria-label="Mapa de la nave">
-      <div class="hud" aria-live="off">
+    <section class="stage" aria-label="Nave">
+      <div class="hud">
         <span class="chip h" id="c-hunter">Cazador <b>PATRULLA</b></span>
         <span class="chip" id="c-cards">Tickets <b>0/3</b></span>
         <span class="chip" id="c-stuns">Aturdidores <b>0</b></span>
         <span class="chip" id="c-hidden">Escondido <b>no</b></span>
         <span class="chip" id="c-act">Acción <b>—</b></span>
-        <span class="chip" id="c-tick">Tick <b>0</b></span>
+        <span class="chip" id="c-tick">Oxígeno <b>100%</b></span>
       </div>
-      <canvas id="map" width="1024" height="704" role="img" aria-label="Vista cenital: superviviente, cazador, escondites, ventilaciones, tickets, aturdidores y salida"></canvas>
+      <div class="screen">
+        <canvas id="map" role="img" aria-label="Vista cenital de la nave: superviviente, cazador, taquillas, ventilaciones, tickets, aturdidores y esclusa de salida"></canvas>
+        <div id="toast" class="toast" role="status" hidden></div>
+      </div>
+
+      <div id="pad" class="pad" hidden>
+        <div class="dpad" aria-label="Moverse">
+          <button data-dir="0" aria-label="Arriba">▲</button>
+          <button data-dir="3" aria-label="Izquierda">◀</button>
+          <button data-dir="2" aria-label="Abajo">▼</button>
+          <button data-dir="1" aria-label="Derecha">▶</button>
+        </div>
+        <div class="acts">
+          <button id="p-run" aria-pressed="false">Correr <kbd>Shift</kbd></button>
+          <button id="p-hide">Esconderse / salir <kbd>E</kbd></button>
+          <button id="p-stun">Aturdir <kbd>Espacio</kbd></button>
+        </div>
+        <p class="hint">Muévete con flechas o WASD. Correr es rápido pero hace ruido. Escondido en una ventilación, muévete para gatear por el túnel.</p>
+      </div>
+
       <div class="legend">
-        <span><i style="background:var(--surv);border-radius:50%"></i>Superviviente (aprende)</span>
-        <span><i style="background:var(--hunt);border-radius:50%"></i>Cazador</span>
-        <span><i style="border:1px solid var(--muted)"></i>Taquilla</span>
-        <span><i style="border:1px solid var(--vent)"></i>Ventilación (túnel a otra sala)</span>
-        <span><i style="border:1px solid var(--hunt)"></i>Ventilación que el cazador recuerda</span>
-        <span><i style="background:var(--item)"></i>Ticket</span>
-        <span><i style="background:var(--item);border-radius:50%"></i>Aturdidor</span>
-        <span><i style="background:var(--ok)"></i>Salida</span>
+        <span><i class="sw surv"></i>Superviviente</span>
+        <span><i class="sw hunt"></i>Cazador</span>
+        <span><i class="sw locker"></i>Taquilla</span>
+        <span><i class="sw vent"></i>Ventilación (túnel)</span>
+        <span><i class="sw burned"></i>Ventilación que el cazador recuerda</span>
+        <span><i class="sw item"></i>Ticket</span>
+        <span><i class="sw stun"></i>Aturdidor</span>
+        <span><i class="sw ok"></i>Esclusa de salida</span>
       </div>
     </section>
 
@@ -101,11 +68,11 @@ dl.stats dd { margin: 0; font-family: var(--f-mono); font-variant-numeric: tabul
           <span class="label">Modo</span>
           <button id="b-train" aria-pressed="true">Entrenar</button>
           <button id="b-watch" aria-pressed="false">Ver jugar</button>
+          <button id="b-human" aria-pressed="false">Jugar tú</button>
           <button id="b-pause" aria-pressed="false">Pausa</button>
-          <button id="b-reset" class="danger">Reiniciar IA</button>
         </div>
-        <div class="row" role="group" aria-label="Velocidad">
-          <span class="label">Velocidad</span>
+        <div class="row" role="group" aria-label="Velocidad de la IA">
+          <span class="label">Velocidad de la IA</span>
           <button data-speed="0" aria-pressed="false">x1</button>
           <button data-speed="1" aria-pressed="true">x10</button>
           <button data-speed="2" aria-pressed="false">x100</button>
@@ -116,34 +83,55 @@ dl.stats dd { margin: 0; font-family: var(--f-mono); font-variant-numeric: tabul
           <button id="b-tminus" class="step" aria-label="Quitar un ticket">−</button>
           <output id="o-tickets" class="count" aria-live="polite">3</output>
           <button id="b-tplus" class="step" aria-label="Agregar un ticket">+</button>
-          <span class="hint">de 1 a 10. La IA conserva lo aprendido.</span>
-        </div>
-        <div class="toggles">
-          <label><input type="checkbox" id="t-cone" checked> Visión del cazador</label>
-          <label><input type="checkbox" id="t-noise" checked> Ruido</label>
-          <label><input type="checkbox" id="t-heat"> Mapa de calor</label>
+          <span class="hint">de 1 a 10</span>
         </div>
       </div>
 
       <div class="box">
-        <h2>Estado del aprendizaje</h2>
+        <h2>Qué piensa la IA</h2>
+        <p class="th-state" id="th-state">—</p>
+        <div id="qbars" class="qbars" aria-label="Valor Q de cada acción en la situación actual"></div>
+        <p class="hint" id="th-note">Cada barra es cuánto espera ganar la IA con esa acción. Elige la más alta.</p>
+      </div>
+
+      <div class="box">
+        <h2>Aprendizaje</h2>
         <dl class="stats">
           <dt>Partidas jugadas</dt><dd id="s-ep">0</dd>
           <dt>Exploración (ε)</dt><dd id="s-eps">100%</dd>
           <dt>Situaciones conocidas</dt><dd id="s-q">0</dd>
           <dt>Escapes, últimas 50</dt><dd id="s-esc">—</dd>
           <dt>Tickets recogidos, últimas 50</dt><dd id="s-crd">—</dd>
-          <dt>Usos de ventilación, últimas 50</dt><dd id="s-vent">—</dd>
-          <dt>Última partida</dt><dd id="s-last">—</dd>
+          <dt>Escapes por ventilación, últimas 50</dt><dd id="s-vent">—</dd>
+          <dt>Última partida de la IA</dt><dd id="s-last">—</dd>
+          <dt>Tus partidas · escapes</dt><dd id="s-human">0 · 0</dd>
         </dl>
+        <canvas id="chart" aria-label="Escapes y tickets por partida, media móvil de 50"></canvas>
+        <div class="legend">
+          <span><i class="sw bar-surv"></i>Escapes (%)</span>
+          <span><i class="sw bar-item"></i>Tickets recogidos (%)</span>
+        </div>
       </div>
 
       <div class="box">
-        <h2>Curva de aprendizaje</h2>
-        <canvas id="chart" aria-label="Escapes y tickets por partida, media móvil de 50"></canvas>
-        <div class="legend">
-          <span><i style="background:var(--surv)"></i>Escapes (%)</span>
-          <span><i style="background:var(--item)"></i>Tickets recogidos (% del total)</span>
+        <h2>Opciones</h2>
+        <div class="toggles">
+          <label><input type="checkbox" id="t-light" checked> Iluminación</label>
+          <label><input type="checkbox" id="t-cone" checked> Visión del cazador</label>
+          <label><input type="checkbox" id="t-noise" checked> Ruido</label>
+          <label><input type="checkbox" id="t-heat"> Mapa de calor</label>
+          <label><input type="checkbox" id="t-crt" checked> Efecto monitor</label>
+        </div>
+        <div class="row">
+          <button id="b-sound" aria-pressed="false">Activar sonido</button>
+        </div>
+        <div class="row" role="group" aria-label="Cerebro de la IA">
+          <span class="label">Cerebro de la IA</span>
+          <button id="b-save">Guardar archivo</button>
+          <button id="b-load">Cargar archivo</button>
+          <button id="b-reset" class="danger">Borrar lo aprendido</button>
+          <input type="file" id="f-load" accept=".json,application/json" hidden>
+          <span class="hint">También se guarda solo en este navegador cada 20 s.</span>
         </div>
       </div>
       <pre id="tests" hidden></pre>
@@ -154,505 +142,31 @@ dl.stats dd { margin: 0; font-family: var(--f-mono); font-variant-numeric: tabul
     <div class="box">
       <h2>El cazador: reglas y memoria</h2>
       <ul>
-        <li><b>Patrulla</b> salas elegidas al azar.</li>
+        <li><b>Patrulla</b> salas al azar.</li>
         <li><b>Investiga</b> si oye correr cerca (radio de 5 casillas).</li>
         <li><b>Persigue</b> si te ve: cono de 90° y 6 casillas, sin atravesar paredes.</li>
         <li><b>Busca</b> en las taquillas cercanas cuando te pierde. Si te ve entrar en una, va directo a ella.</li>
-        <li><b>Recuerda las ventilaciones.</b> La primera vez que te metes en una mientras te persigue, te pierde. Marca ese punto y, si vuelves a esconderte ahí, va directo a buscarte.</li>
-        <li><b>Conoce los túneles.</b> Cada ventilación conecta con otra (línea punteada). Si revisa una ventilación marcada y está vacía, va a revisar la otra salida.</li>
+        <li><b>Recuerda las ventilaciones.</b> La primera vez que te metes en una mientras te persigue, te pierde. La marca y, si vuelves a esconderte ahí, va directo.</li>
+        <li><b>Conoce los túneles.</b> Si revisa una ventilación marcada y está vacía, va a la otra salida.</li>
         <li><b>Aturdido</b> unos 5 s si le das con un aturdidor.</li>
       </ul>
     </div>
     <div class="box">
       <h2>El superviviente: Q-learning</h2>
-      <p>Ve una situación resumida: dónde y a qué distancia está el cazador, si lo está viendo, hacia dónde queda el ticket más cercano, hacia dónde queda el mejor escondite (una ventilación sin marcar si lo persiguen), qué hay en su casilla y si tiene un aturdidor. Elige entre 11 acciones: caminar o correr en 4 direcciones, quedarse quieto, esconderse o salir, y aturdir. Si está escondido en una ventilación, moverse lo hace gatear por el túnel hasta la ventilación conectada, donde sale escondido.</p>
-      <p>Recompensas: <code>+10</code> por ticket, <code>+50</code> por escapar, <code>−50</code> si lo atrapan, <code>−10</code> si se acaba el tiempo y un pequeño costo por cada tick.</p>
+      <p>Ve una situación resumida: dónde y a qué distancia está el cazador, si lo está viendo, hacia dónde queda el ticket más cercano, hacia dónde queda el mejor escondite, qué hay en su casilla y si tiene un aturdidor. Elige entre 11 acciones: caminar o correr en 4 direcciones, quedarse quieto, esconderse o salir, y aturdir.</p>
+      <p>Después de cada acción ajusta su tabla: <code>Q ← Q + α·(r + γ·maxQ' − Q)</code>. Recompensas: <code>+10</code> por ticket, <code>+50</code> por escapar, <code>−50</code> si lo atrapan y <code>−10</code> si se acaba el oxígeno.</p>
     </div>
     <div class="box">
       <h2>Cómo leer la pantalla</h2>
-      <p>Durante el entrenamiento a veces hace movimientos al azar para explorar (ε). Esa exploración baja con cada partida. Usa <b>Ver jugar</b> para verlo usar solo lo que ya aprendió.</p>
-      <p>Los tickets se reparten al azar en cada partida, lejos de donde estaban en la anterior. El <b>mapa de calor</b> pinta de rojo las zonas donde la IA espera que le vaya peor.</p>
+      <p>Durante el entrenamiento a veces se mueve al azar para explorar (ε); esa exploración baja con cada partida. <b>Ver jugar</b> muestra solo lo que ya aprendió. En <b>Jugar tú</b>, el panel "Qué piensa la IA" te dice qué haría ella en tu lugar.</p>
+      <p>Los tickets cambian de sitio en cada partida. El <b>mapa de calor</b> pinta de rojo las zonas donde la IA espera que le vaya peor.</p>
     </div>
   </section>
 </div>
 
-<script id="core">
-// ===== Núcleo: mapa, cazador, entorno y agente (sin DOM, se puede probar en Node) =====
-// # pared · L taquilla · V ventilación · S aturdidor · E salida · P inicio superviviente · H inicio cazador
-const MAP = [
-  "################################",
-  "#P.....#.......#....L#.........#",
-  "#......#...L...#.....#....S....#",
-  "#..L...#.............#.........#",
-  "#......####.####.....####.##.###",
-  "#...V..#.............#.....V...#",
-  "##.#####...######....#.........#",
-  "#......#...#....#....##.####.###",
-  "#..S...#...#.L..#.......#......#",
-  "#..........#....###.#...#..L...#",
-  "#.L....#...#.V..#...#...#......#",
-  "####.###...##.###...#...###.####",
-  "#......................H.......#",
-  "#.###.#####.####.#####.#####.#.#",
-  "#.#L..#...#....#.#...#.#.L.#.#.#",
-  "#.#...#.V.#..S.#.#.V.#.#...#.#.#",
-  "#.#...#...#....#.#...#.#...#.#.#",
-  "#.##.##.###.####.##.##.##.##.#.#",
-  "#...........#.............#....#",
-  "#.L...V.....#.....L.......#..E.#",
-  "#...........#.............#....#",
-  "################################"];
-const W = MAP[0].length, H = MAP.length, N = W * H;
-const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-const MIN_TICKETS = 1, MAX_TICKETS = 10, STUN_T = 50;
-const maxTicks = k => 1500 + 400 * k; // más tickets, más tiempo
-const SPEED = { PATROL: .4, INVESTIGATE: .6, SEARCH: .5, CHASE: .85, STUNNED: 0 };
-const ACT_NAMES = ["caminar ↑", "caminar →", "caminar ↓", "caminar ←", "correr ↑", "correr →", "correr ↓", "correr ←", "quieto", "esconder/salir", "aturdir"];
-const NA = ACT_NAMES.length;
-const LOCKER = 1, VENT = 2;
-
-const wall = new Uint8Array(N), spot = new Uint8Array(N); // spot: 0 nada, 1 taquilla, 2 ventilación
-const LOCKERS = [], VENTS = [], STUNS = [];
-let P0 = 0, H0 = 0, EXIT = 0;
-MAP.forEach((row, y) => [...row].forEach((c, x) => {
-  const t = y * W + x;
-  if (c === "#") wall[t] = 1;
-  else if (c === "L") { LOCKERS.push(t); spot[t] = LOCKER; }
-  else if (c === "V") { VENTS.push(t); spot[t] = VENT; }
-  else if (c === "S") STUNS.push(t);
-  else if (c === "E") EXIT = t;
-  else if (c === "P") P0 = t;
-  else if (c === "H") H0 = t;
-}));
-// Túneles: cada ventilación conecta con otra en una sala lejana.
-const TUNNEL_T = 6;
-const VENT_PAIR = new Map();
-[[[4, 5], [19, 15]], [[27, 5], [6, 19]], [[13, 10], [8, 15]]].forEach(([[ax, ay], [bx, by]]) => {
-  const a = ay * W + ax, b = by * W + bx; VENT_PAIR.set(a, b); VENT_PAIR.set(b, a);
-});
-const NB = [];
-for (let t = 0; t < N; t++) {
-  NB[t] = [];
-  if (wall[t]) continue;
-  const x = t % W, y = (t / W) | 0;
-  DIRS.forEach(([dx, dy], k) => { const v = (y + dy) * W + x + dx; if (!wall[v]) NB[t].push([k, v]); });
-}
-function bfs(src) {
-  const d = new Int16Array(N).fill(999); d[src] = 0; const q = [src];
-  for (let i = 0; i < q.length; i++) for (const [, v] of NB[q[i]]) if (d[v] === 999) { d[v] = d[q[i]] + 1; q.push(v); }
-  return d;
-}
-const DIST = []; // DIST[destino][origen] = pasos por pasillos
-for (let t = 0; t < N; t++) DIST[t] = wall[t] ? null : bfs(t);
-function firstDir(from, to) { const d = DIST[to]; for (const [k, v] of NB[from]) if (d[v] === d[from] - 1) return k; return 0; }
-function stepToward(from, to) { const d = DIST[to]; for (const [, v] of NB[from]) if (d[v] === d[from] - 1) return v; return from; }
-const nearest = (list, t) => list.reduce((b, l) => b < 0 || DIST[l][t] < DIST[b][t] ? l : b, -1);
-const WP = [[4, 2], [11, 1], [18, 3], [26, 3], [9, 5], [28, 6], [4, 8], [13, 9], [21, 8], [27, 8], [12, 12], [3, 15], [8, 16], [13, 16], [19, 16], [25, 16], [6, 19], [19, 19], [28, 18]].map(([x, y]) => y * W + x);
-const nearestWp = t => WP.indexOf(nearest(WP, t));
-// Casillas donde puede aparecer un ticket: suelo libre, lejos del inicio.
-const TICKET_SPOTS = [];
-for (let t = 0; t < N; t++) if (!wall[t] && !spot[t] && t !== EXIT && t !== H0 && !STUNS.includes(t) && DIST[t][P0] >= 5) TICKET_SPOTS.push(t);
-function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
-// Reparte k tickets separados entre sí y a más de 3 pasos de los de la partida anterior.
-function placeTickets(k, prev) {
-  const pool = shuffle(TICKET_SPOTS.filter(t => prev.every(o => DIST[o][t] > 3)));
-  const out = [];
-  for (const gap of [8, 6, 4, 0]) {
-    for (const t of pool) if (out.length < k && !out.includes(t) && out.every(o => DIST[o][t] >= gap)) out.push(t);
-    if (out.length === k) break;
-  }
-  return out;
-}
-
-function los(x0, y0, x1, y1) {
-  const dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1, dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
-  let err = dx + dy;
-  for (;;) {
-    if (wall[y0 * W + x0]) return false;
-    if (x0 === x1 && y0 === y1) return true;
-    const e2 = 2 * err;
-    if (e2 >= dy) { err += dy; x0 += sx; }
-    if (e2 <= dx) { err += dx; y0 += sy; }
-  }
-}
-function seesTile(h, x, y) {
-  const dx = x - h.x, dy = y - h.y, d2 = dx * dx + dy * dy;
-  if (d2 > 36) return false;
-  if (d2 > 2 && (dx * h.fx + dy * h.fy) / Math.sqrt(d2) < 0.7071) return false; // fuera del cono de 90°
-  return los(h.x, h.y, x, y);
-}
-
-const xy = t => ({ x: t % W, y: (t / W) | 0 });
-function newEnv(k = 3, prev = []) {
-  const placed = placeTickets(k, prev);
-  return {
-    p: { ...xy(P0), hidden: false, stuns: 0, cards: 0, vents: 0, tunnels: 0 }, tunneled: false,
-    h: { ...xy(H0), fx: -1, fy: 0, state: "PATROL", acc: 0, wp: (Math.random() * WP.length) | 0, stun: 0, lastSeen: -1, noiseAt: -1, search: [], burned: new Set() },
-    total: k, placed, cards: new Set(placed), stuns: new Set(STUNS), tick: 0, maxT: maxTicks(k), noise: null, seen: false, done: false, result: ""
-  };
-}
-const pIdx = e => e.p.y * W + e.p.x, hIdx = e => e.h.y * W + e.h.x;
-const goalOf = e => e.cards.size ? nearest([...e.cards], pIdx(e)) : EXIT;
-// Escondites a revisar: taquillas cercanas + ventilaciones donde ya te perdió.
-function searchAround(e, t, skip = -1) {
-  const h = e.h;
-  const list = [...LOCKERS, ...h.burned].filter(l => l !== skip && DIST[l][t] <= 8).sort((a, b) => DIST[a][t] - DIST[b][t]).slice(0, 3);
-  if (list.length) { h.state = "SEARCH"; h.search = list; } else { h.state = "PATROL"; h.wp = nearestWp(hIdx(e)); }
-}
-function moveHunter(e) {
-  const h = e.h, ht = hIdx(e); let target;
-  if (h.state === "CHASE") {
-    target = h.lastSeen;
-    if (ht === target) { // llegó a donde te vio por última vez
-      if (spot[ht] === VENT) { h.burned.add(ht); return searchAround(e, ht, ht); } // la recuerda para la próxima
-      return searchAround(e, ht);
-    }
-  } else if (h.state === "INVESTIGATE") { target = h.noiseAt; if (ht === target) return searchAround(e, target); }
-  else if (h.state === "SEARCH") {
-    target = h.search[0];
-    if (ht === target) { // revisa el escondite
-      if (e.p.hidden && pIdx(e) === target) { e.done = true; e.result = "atrapado"; return; }
-      h.search.shift();
-      const other = VENT_PAIR.get(ht); // conoce el túnel: revisa también la otra salida
-      if (h.burned.has(ht) && !h.burned.has(other) && !h.search.includes(other)) h.search.unshift(other);
-      if (!h.search.length) { h.state = "PATROL"; h.wp = nearestWp(ht); }
-      return;
-    }
-  } else { target = WP[h.wp]; if (ht === target) { h.wp = (Math.random() * WP.length) | 0; return; } }
-  const nt = stepToward(ht, target);
-  if (nt === ht) return;
-  const n = xy(nt); h.fx = n.x - h.x; h.fy = n.y - h.y; h.x = n.x; h.y = n.y;
-}
-function caughtCheck(e) {
-  const p = e.p, h = e.h;
-  if (!p.hidden && h.state !== "STUNNED" && Math.abs(h.x - p.x) + Math.abs(h.y - p.y) <= 1) { e.done = true; e.result = "atrapado"; }
-}
-function hunterTick(e) {
-  const h = e.h, p = e.p;
-  if (e.noise && --e.noise.life <= 0) e.noise = null;
-  if (h.state === "STUNNED") {
-    e.seen = false;
-    if (--h.stun <= 0) searchAround(e, h.lastSeen >= 0 ? h.lastSeen : hIdx(e));
-    return;
-  }
-  e.seen = !p.hidden && seesTile(h, p.x, p.y);
-  if (e.seen) { h.state = "CHASE"; h.lastSeen = pIdx(e); }
-  h.acc += SPEED[h.state];
-  while (h.acc >= 1) { h.acc -= 1; moveHunter(e); if (e.done) return; caughtCheck(e); if (e.done) return; }
-  caughtCheck(e);
-}
-function makeNoise(e, t) {
-  const h = e.h; e.noise = { t, life: 10 };
-  const n = xy(t);
-  if (h.state !== "CHASE" && h.state !== "STUNNED" && (n.x - h.x) ** 2 + (n.y - h.y) ** 2 <= 25) { h.state = "INVESTIGATE"; h.noiseAt = t; }
-}
-// Avanza el mundo con la acción del superviviente y devuelve la recompensa.
-function step(e, a) {
-  const p = e.p, h = e.h; let r = 0, ticks = 1;
-  const goal = goalOf(e), before = DIST[goal][pIdx(e)];
-  e.tunneled = false;
-  if (a < 8) {
-    if (p.hidden && spot[pIdx(e)] === VENT) { // escondido en ventilación: moverse = gatear al otro extremo
-      Object.assign(p, xy(VENT_PAIR.get(pIdx(e)))); p.tunnels++; e.tunneled = true; ticks = TUNNEL_T;
-    } else if (!p.hidden) {
-      const [dx, dy] = DIRS[a & 3], t = (p.y + dy) * W + p.x + dx;
-      if (!wall[t]) { p.x += dx; p.y += dy; if (a >= 4) makeNoise(e, t); else ticks = 2; } // caminar tarda el doble pero es silencioso
-    }
-  } else if (a === 9) {
-    const pt = pIdx(e);
-    if (spot[pt]) {
-      p.hidden = !p.hidden;
-      if (p.hidden && e.seen) {
-        const freshVent = spot[pt] === VENT && !h.burned.has(pt);
-        if (freshVent) p.vents++;                             // se escabulle: el cazador pierde el rastro
-        else { h.state = "SEARCH"; h.search = [pt]; }         // taquilla o ventilación conocida: va directo
-      }
-    }
-  } else if (a === 10) {
-    if (p.stuns > 0 && !p.hidden && h.state !== "STUNNED" && DIST[hIdx(e)][pIdx(e)] <= 2) { p.stuns--; h.state = "STUNNED"; h.stun = STUN_T; }
-  }
-  const pt = pIdx(e);
-  if (e.cards.has(pt)) { e.cards.delete(pt); p.cards++; r += 10; }
-  if (e.stuns.has(pt)) { e.stuns.delete(pt); p.stuns++; }
-  if (pt === EXIT && !e.cards.size) { e.done = true; e.result = "escapa"; return r + 50; }
-  r += 0.1 * (before - DIST[goal][pt]); // empujoncito hacia el objetivo
-  for (let i = 0; i < ticks; i++) { hunterTick(e); if (e.done) return r - 50; }
-  e.tick += ticks; r -= 0.01 * ticks;
-  if (e.tick >= e.maxT) { e.done = true; e.result = "tiempo"; r -= 10; }
-  return r;
-}
-// Mejor escondite: si te ven o te persiguen, la ventilación sin marcar más cercana; si no, el escondite más cercano.
-function hideTarget(e, pt) {
-  if (e.seen || e.h.state === "CHASE") { const v = nearest(VENTS.filter(v => !e.h.burned.has(v)), pt); if (v >= 0) return v; }
-  return nearest(LOCKERS.concat(VENTS), pt);
-}
-// Estado discreto que ve el superviviente (un entero).
-function obs(e) {
-  const p = e.p, h = e.h, pt = pIdx(e);
-  const sector = (Math.round(Math.atan2(h.y - p.y, h.x - p.x) / (Math.PI / 4)) + 8) % 8;
-  const pd = DIST[hIdx(e)][pt], db = pd <= 2 ? 0 : pd <= 5 ? 1 : pd <= 9 ? 2 : 3;
-  const gd = firstDir(pt, goalOf(e));
-  const hd = firstDir(pt, hideTarget(e, pt));
-  const here = spot[pt] === LOCKER ? 1 : spot[pt] === VENT ? (h.burned.has(pt) ? 3 : 2) : 0;
-  const hs = h.state === "STUNNED" ? 2 : h.state === "CHASE" ? 1 : 0;
-  return sector + 8 * (db + 4 * (+e.seen + 2 * (+p.hidden + 2 * (gd + 4 * (hd + 4 * (here + 4 * (+(p.stuns > 0) + 2 * hs)))))));
-}
-
-function makeAgent() { return { Q: new Map(), eps: 1, alpha: 0.1, gamma: 0.95 }; }
-function qrow(ag, s) { let r = ag.Q.get(s); if (!r) { r = new Float32Array(NA); ag.Q.set(s, r); } return r; }
-function act(ag, s, greedy) {
-  if (!greedy && Math.random() < ag.eps) return (Math.random() * NA) | 0;
-  const q = qrow(ag, s); let best = 0, n = 0;
-  for (let a = 0; a < NA; a++) {
-    if (q[a] > q[best]) { best = a; n = 1; }
-    else if (q[a] === q[best] && Math.random() * ++n < 1) best = a; // desempate al azar
-  }
-  return best;
-}
-function learn(ag, s, a, r, s2, done) {
-  const q = qrow(ag, s);
-  const target = done ? r : r + ag.gamma * Math.max(...qrow(ag, s2));
-  q[a] += ag.alpha * (target - q[a]);
-}
-
-const EPS_MIN = 0.05, EPS_DECAY = 0.998, WIN = 50;
-function makeSim(k = 3) {
-  return { k, ag: makeAgent(), e: newEnv(k), s: null, episodes: 0, win: [], hist: { esc: [], crd: [] },
-    heat: new Float32Array(N), heatN: new Uint32Array(N), lastA: -1, last: "" };
-}
-function setTickets(sim, k) {
-  sim.k = Math.max(MIN_TICKETS, Math.min(MAX_TICKETS, k));
-  sim.e = newEnv(sim.k, sim.e.placed); sim.s = null; sim.win = [];
-}
-function simStep(sim, train) {
-  const e = sim.e;
-  if (sim.s === null) sim.s = obs(e);
-  const s = sim.s, tile = pIdx(e), a = act(sim.ag, s, !train), r = step(e, a);
-  const s2 = e.done ? 0 : obs(e);
-  if (train) learn(sim.ag, s, a, r, s2, e.done);
-  const v = Math.max(...qrow(sim.ag, s));
-  sim.heat[tile] = sim.heatN[tile]++ ? sim.heat[tile] * 0.98 + v * 0.02 : v;
-  sim.lastA = a;
-  if (!e.done) { sim.s = s2; return; }
-  sim.last = { result: e.result, cards: e.p.cards, total: e.total };
-  if (train) {
-    sim.episodes++;
-    sim.win.push([e.result === "escapa" ? 1 : 0, e.p.cards / e.total, e.p.vents]);
-    if (sim.win.length > WIN) sim.win.shift();
-    const k = sim.win.length;
-    sim.hist.esc.push(100 * sim.win.reduce((t, w) => t + w[0], 0) / k);
-    sim.hist.crd.push(100 * sim.win.reduce((t, w) => t + w[1], 0) / k);
-    sim.ag.eps = Math.max(EPS_MIN, sim.ag.eps * EPS_DECAY);
-  }
-  sim.e = newEnv(sim.k, e.placed); sim.s = null; // tickets nuevos, lejos de los anteriores
-}
-
-function runTests() {
-  const out = [], ok = (c, m) => out.push((c ? "OK   " : "FAIL ") + m);
-  const floor = [...wall].filter(w => !w).length;
-  ok(DIST[P0].filter(d => d < 999).length === floor, "Mapa: todo el suelo es alcanzable");
-  ok(WP.every(t => !wall[t]) && LOCKERS.length === 10 && VENTS.length === 6 && STUNS.length === 3, "Mapa: 10 taquillas, 6 ventilaciones, 3 aturdidores, waypoints en suelo");
-  const prev = placeTickets(10, []), next = placeTickets(10, prev);
-  ok(prev.length === 10 && next.length === 10 && new Set(next).size === 10, "Tickets: se pueden colocar 10 distintos");
-  ok(next.every(t => prev.every(o => DIST[o][t] > 3)), "Tickets: no repiten la zona de la partida anterior");
-  const ag = makeAgent(); learn(ag, 1, 0, 1, 2, false);
-  ok(Math.abs(qrow(ag, 1)[0] - 0.1) < 1e-6, "Q-learning: Q ← Q + α(r + γ·maxQ' − Q)");
-  let e = newEnv(); Object.assign(e.p, { x: 5, y: 12 }); Object.assign(e.h, { x: 9, y: 12, fx: -1, fy: 0 });
-  for (let i = 0; i < 40 && !e.done; i++) step(e, 8);
-  ok(e.result === "atrapado", "Cazador atrapa a un superviviente visible e inmóvil");
-  e = newEnv(); Object.assign(e.p, { x: 2, y: 19 }); Object.assign(e.h, { x: 5, y: 18, fx: -1, fy: 0 });
-  e.seen = seesTile(e.h, 2, 19); step(e, 9);
-  for (let i = 0; i < 60 && !e.done; i++) step(e, 8);
-  ok(e.result === "atrapado", "Taquilla: si te ve entrar, te saca de ahí");
-  const vent = 19 * W + 6;
-  e = newEnv(); Object.assign(e.p, { x: 6, y: 19 }); Object.assign(e.h, { x: 9, y: 19, fx: -1, fy: 0, state: "CHASE", lastSeen: vent });
-  e.seen = seesTile(e.h, 6, 19); step(e, 9);
-  for (let i = 0; i < 60 && !e.done; i++) step(e, 8);
-  ok(e.seen === false && !e.done && e.h.burned.has(vent), "Ventilación 1ª vez: el cazador te pierde y la recuerda");
-  e = newEnv(); Object.assign(e.p, { x: 6, y: 19 }); Object.assign(e.h, { x: 9, y: 19, fx: -1, fy: 0, state: "CHASE", lastSeen: vent }); e.h.burned.add(vent);
-  e.seen = seesTile(e.h, 6, 19); step(e, 9);
-  for (let i = 0; i < 60 && !e.done; i++) step(e, 8);
-  ok(e.result === "atrapado", "Ventilación 2ª vez: el cazador va directo y te atrapa");
-  e = newEnv(); Object.assign(e.p, { x: 6, y: 19, hidden: true }); step(e, 0);
-  ok(pIdx(e) === VENT_PAIR.get(vent) && e.p.hidden && e.p.tunnels === 1, "Túnel: sale escondido en la ventilación conectada");
-  e = newEnv(); Object.assign(e.p, { ...xy(VENT_PAIR.get(vent)), hidden: true });
-  Object.assign(e.h, { x: 6, y: 18, state: "SEARCH", search: [vent] }); e.h.burned.add(vent);
-  for (let i = 0; i < 400 && !e.done; i++) step(e, 8);
-  ok(e.result === "atrapado", "Túnel: si la ventilación marcada está vacía, el cazador revisa la otra salida");
-  e = newEnv(); Object.assign(e.p, { x: 6, y: 12, stuns: 1 }); Object.assign(e.h, { x: 8, y: 12, fx: -1, fy: 0 });
-  step(e, 10);
-  ok(e.h.state === "STUNNED" && e.p.stuns === 0, "Aturdidor inmoviliza al cazador");
-  e = newEnv(5); for (const t of [...e.cards]) { Object.assign(e.p, xy(t)); step(e, 8); }
-  ok(e.p.cards === 5 && goalOf(e) === EXIT, "Con 5 tickets: al recogerlos todos el objetivo pasa a ser la salida");
-  return out;
-}
-if (typeof module !== "undefined") module.exports = { runTests, makeSim, simStep, setTickets };
-</script>
-
-<script>
-// ===== Interfaz =====
-const $ = id => document.getElementById(id);
-const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const COL = {}; ["--floor", "--wall", "--wall-edge", "--line", "--fg", "--muted", "--surv", "--hunt", "--item", "--ok", "--bg", "--vent"].forEach(n => COL[n.slice(2)] = css(n));
-const C = 32, dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
-const cv = $("map"), cx = cv.getContext("2d");
-cv.width = W * C * dpr; cv.height = H * C * dpr; cx.scale(dpr, dpr);
-
-let sim = makeSim(3), mode = "train", speed = 1, acc = 0, frameN = 0;
-const SPEEDS = [0.25, 3, 30, Infinity];
-const STATE_ES = { PATROL: "PATRULLA", INVESTIGATE: "INVESTIGA", SEARCH: "BUSCA", CHASE: "PERSIGUE", STUNNED: "ATURDIDO" };
-const RESULT_ES = { escapa: "escapó", atrapado: "atrapado", tiempo: "sin tiempo" };
-
-function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
-function draw() {
-  const e = sim.e, p = e.p, h = e.h, pt = pIdx(e);
-  cx.fillStyle = COL.floor; cx.fillRect(0, 0, W * C, H * C);
-  if ($("t-heat").checked) {
-    let mn = Infinity, mx = -Infinity;
-    for (let t = 0; t < N; t++) if (sim.heatN[t]) { mn = Math.min(mn, sim.heat[t]); mx = Math.max(mx, sim.heat[t]); }
-    for (let t = 0; t < N; t++) if (sim.heatN[t]) {
-      const d = 1 - (sim.heat[t] - mn) / (mx - mn || 1);
-      cx.fillStyle = hexA(COL.hunt, (d * 0.55).toFixed(3)); cx.fillRect((t % W) * C, ((t / W) | 0) * C, C, C);
-    }
-  }
-  if ($("t-cone").checked && h.state !== "STUNNED") {
-    cx.fillStyle = hexA(COL.hunt, 0.14);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!wall[y * W + x] && seesTile(h, x, y)) cx.fillRect(x * C, y * C, C, C);
-  }
-  cx.strokeStyle = hexA(COL["wall-edge"], 0.18); cx.lineWidth = 1; cx.beginPath();
-  for (let x = 1; x < W; x++) { cx.moveTo(x * C + .5, 0); cx.lineTo(x * C + .5, H * C); }
-  for (let y = 1; y < H; y++) { cx.moveTo(0, y * C + .5); cx.lineTo(W * C, y * C + .5); }
-  cx.stroke();
-  cx.strokeStyle = COL["wall-edge"]; cx.lineWidth = 2; cx.beginPath();
-  for (let t = 0; t < N; t++) if (wall[t]) {
-    const x = (t % W) * C, y = ((t / W) | 0) * C;
-    cx.fillStyle = COL.wall; cx.fillRect(x, y, C, C);
-    const X = t % W, Y = (t / W) | 0;
-    if (Y > 0 && !wall[t - W]) { cx.moveTo(x, y + 1); cx.lineTo(x + C, y + 1); }
-    if (Y < H - 1 && !wall[t + W]) { cx.moveTo(x, y + C - 1); cx.lineTo(x + C, y + C - 1); }
-    if (X > 0 && !wall[t - 1]) { cx.moveTo(x + 1, y); cx.lineTo(x + 1, y + C); }
-    if (X < W - 1 && !wall[t + 1]) { cx.moveTo(x + C - 1, y); cx.lineTo(x + C - 1, y + C); }
-  }
-  cx.stroke();
-  // salida
-  { const { x, y } = xy(EXIT), open = !e.cards.size;
-    cx.fillStyle = hexA(open ? COL.ok : COL.muted, open ? 0.35 : 0.12); cx.fillRect(x * C + 2, y * C + 2, C - 4, C - 4);
-    cx.strokeStyle = open ? COL.ok : COL.muted; cx.lineWidth = 2; cx.strokeRect(x * C + 3, y * C + 3, C - 6, C - 6);
-    cx.fillStyle = open ? COL.ok : COL.muted; cx.font = "600 9px 'IBM Plex Mono', monospace"; cx.textAlign = "center"; cx.fillText(open ? "ABIERTA" : "SALIDA", x * C + C / 2, y * C - 4); }
-  // taquillas
-  for (const t of LOCKERS) {
-    const { x, y } = xy(t), here = p.hidden && pt === t;
-    cx.fillStyle = here ? hexA(COL.surv, 0.25) : COL.bg; cx.fillRect(x * C + 5, y * C + 3, C - 10, C - 6);
-    cx.strokeStyle = here ? COL.surv : COL.muted; cx.lineWidth = 1.5; cx.strokeRect(x * C + 5.5, y * C + 3.5, C - 11, C - 7);
-    cx.beginPath(); for (let i = 0; i < 3; i++) { cx.moveTo(x * C + 10, y * C + 9 + i * 5); cx.lineTo(x * C + C - 10, y * C + 9 + i * 5); } cx.stroke();
-  }
-  // túneles: línea punteada entre ventilaciones conectadas
-  cx.strokeStyle = hexA(COL.vent, 0.35); cx.lineWidth = 2; cx.setLineDash([2, 6]); cx.beginPath();
-  for (const [a, b] of VENT_PAIR) if (a < b) { const A = xy(a), B = xy(b); cx.moveTo(A.x * C + C / 2, A.y * C + C / 2); cx.lineTo(B.x * C + C / 2, B.y * C + C / 2); }
-  cx.stroke(); cx.setLineDash([]);
-  // ventilaciones (rojas si el cazador ya las recuerda)
-  for (const t of VENTS) {
-    const { x, y } = xy(t), here = p.hidden && pt === t, burned = h.burned.has(t), col = burned ? COL.hunt : COL.vent;
-    cx.fillStyle = here ? hexA(COL.surv, 0.25) : COL.bg; cx.fillRect(x * C + 4, y * C + 4, C - 8, C - 8);
-    cx.strokeStyle = here ? COL.surv : col; cx.lineWidth = 1.5; cx.strokeRect(x * C + 4.5, y * C + 4.5, C - 9, C - 9);
-    cx.beginPath(); for (let i = 0; i < 4; i++) { cx.moveTo(x * C + 8 + i * 5, y * C + 8); cx.lineTo(x * C + 8 + i * 5, y * C + C - 8); } cx.stroke();
-    if (burned) { cx.strokeStyle = COL.hunt; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x * C + 2, y * C + 2); cx.lineTo(x * C + C - 2, y * C + C - 2); cx.moveTo(x * C + C - 2, y * C + 2); cx.lineTo(x * C + 2, y * C + C - 2); cx.stroke(); }
-  }
-  cx.fillStyle = COL.item;
-  for (const t of e.cards) { const { x, y } = xy(t); cx.fillRect(x * C + 8, y * C + 10, 16, 12); cx.fillStyle = COL.bg; cx.fillRect(x * C + 10, y * C + 13, 6, 2); cx.fillStyle = COL.item; }
-  for (const t of e.stuns) { const { x, y } = xy(t); cx.beginPath(); cx.arc(x * C + C / 2, y * C + C / 2, 7, 0, 7); cx.fill();
-    cx.fillStyle = COL.bg; cx.beginPath(); cx.moveTo(x * C + 17, y * C + 10); cx.lineTo(x * C + 13, y * C + 17); cx.lineTo(x * C + 17, y * C + 17); cx.lineTo(x * C + 15, y * C + 22); cx.lineTo(x * C + 20, y * C + 14); cx.lineTo(x * C + 16, y * C + 14); cx.closePath(); cx.fill(); cx.fillStyle = COL.item; }
-  if ($("t-noise").checked && e.noise) {
-    const { x, y } = xy(e.noise.t); cx.strokeStyle = hexA(COL.surv, (e.noise.life / 10 * 0.8).toFixed(2)); cx.lineWidth = 1.5; cx.setLineDash([4, 4]);
-    cx.beginPath(); cx.arc(x * C + C / 2, y * C + C / 2, 5 * C, 0, 7); cx.stroke(); cx.setLineDash([]);
-  }
-  // superviviente
-  { const px = p.x * C + C / 2, py = p.y * C + C / 2;
-    cx.globalAlpha = p.hidden ? 0.45 : 1; cx.fillStyle = COL.surv; cx.beginPath(); cx.arc(px, py, p.hidden ? 5 : 8, 0, 7); cx.fill();
-    cx.fillStyle = COL.bg; cx.beginPath(); cx.arc(px, py, 2.5, 0, 7); cx.fill(); cx.globalAlpha = 1; }
-  // cazador
-  { const hx = h.x * C + C / 2, hy = h.y * C + C / 2, ang = Math.atan2(h.fy, h.fx);
-    cx.save(); cx.translate(hx, hy); cx.rotate(ang);
-    cx.fillStyle = COL.hunt; cx.beginPath(); cx.moveTo(13, 0); cx.lineTo(-9, -10); cx.lineTo(-5, 0); cx.lineTo(-9, 10); cx.closePath(); cx.fill();
-    cx.restore();
-    if (h.state === "STUNNED") { cx.strokeStyle = COL.item; cx.lineWidth = 2; cx.setLineDash([3, 3]); cx.beginPath(); cx.arc(hx, hy, 14, 0, 7); cx.stroke(); cx.setLineDash([]); }
-    if (h.state === "SEARCH" && h.search.length) { const s = xy(h.search[0]); cx.strokeStyle = hexA(COL.hunt, 0.7); cx.lineWidth = 1; cx.setLineDash([2, 4]); cx.beginPath(); cx.moveTo(hx, hy); cx.lineTo(s.x * C + C / 2, s.y * C + C / 2); cx.stroke(); cx.setLineDash([]); }
-  }
-}
-
-function setChip(id, label, val, extra) { const el = $(id); el.innerHTML = label + " <b>" + val + "</b>"; if (extra !== undefined) el.className = extra; }
-function updatePanel() {
-  const e = sim.e, p = e.p, ag = sim.ag;
-  setChip("c-hunter", "Cazador", STATE_ES[e.h.state], "chip h state-" + e.h.state);
-  setChip("c-cards", "Tickets", p.cards + "/" + e.total);
-  setChip("c-stuns", "Aturdidores", p.stuns);
-  setChip("c-hidden", "Escondido", p.hidden ? (spot[pIdx(e)] === VENT ? "ventilación" : "taquilla") : "no");
-  setChip("c-act", "Acción", e.tunneled ? "gatear por túnel" : sim.lastA >= 0 ? ACT_NAMES[sim.lastA] : "—");
-  setChip("c-tick", "Tick", e.tick + "/" + e.maxT);
-  $("s-ep").textContent = sim.episodes.toLocaleString("es");
-  $("s-eps").textContent = (mode === "watch" ? 0 : Math.round(ag.eps * 100)) + "%";
-  $("s-q").textContent = ag.Q.size.toLocaleString("es");
-  const k = sim.win.length;
-  $("s-esc").textContent = k ? Math.round(100 * sim.win.reduce((t, w) => t + w[0], 0) / k) + "%" : "—";
-  $("s-crd").textContent = k ? Math.round(100 * sim.win.reduce((t, w) => t + w[1], 0) / k) + "%" : "—";
-  $("s-vent").textContent = k ? sim.win.reduce((t, w) => t + w[2], 0) : "—";
-  const l = sim.last;
-  $("s-last").textContent = l ? RESULT_ES[l.result] + " · " + l.cards + "/" + l.total : "—";
-}
-
-function drawChart() {
-  const c = $("chart"), w = c.clientWidth, hh = 180; if (!w) return;
-  c.width = w * dpr; c.height = hh * dpr; const g = c.getContext("2d"); g.scale(dpr, dpr);
-  const L = 38, R = 8, T = 8, B = 22, pw = w - L - R, ph = hh - T - B;
-  g.font = "11px 'IBM Plex Mono', monospace"; g.fillStyle = COL.muted; g.strokeStyle = COL.line; g.lineWidth = 1;
-  g.textAlign = "right";
-  for (const v of [0, 50, 100]) { const y = T + ph - v / 100 * ph; g.beginPath(); g.moveTo(L, y + .5); g.lineTo(L + pw, y + .5); g.stroke(); g.fillText(v + "%", L - 6, y + 4); }
-  const n = sim.hist.esc.length;
-  g.textAlign = "left"; g.fillText("0", L, hh - 6); g.textAlign = "right"; g.fillText(n.toLocaleString("es") + " partidas", L + pw, hh - 6);
-  if (n < 2) { g.textAlign = "center"; g.fillText("Entrena para ver la curva", L + pw / 2, T + ph / 2); return; }
-  const stride = Math.max(1, Math.ceil(n / pw));
-  const line = (arr, col, fill) => {
-    g.beginPath();
-    for (let i = 0; i < n; i += stride) { const x = L + i / (n - 1) * pw, y = T + ph - arr[i] / 100 * ph; i ? g.lineTo(x, y) : g.moveTo(x, y); }
-    g.lineTo(L + pw, T + ph - arr[n - 1] / 100 * ph);
-    g.strokeStyle = col; g.lineWidth = 2; g.stroke();
-    if (fill) { g.lineTo(L + pw, T + ph); g.lineTo(L, T + ph); g.closePath(); g.fillStyle = hexA(col, 0.15); g.fill(); }
-    g.fillStyle = col; g.beginPath(); g.arc(L + pw, T + ph - arr[n - 1] / 100 * ph, 3, 0, 7); g.fill();
-  };
-  line(sim.hist.crd, COL.item, false);
-  line(sim.hist.esc, COL.surv, true);
-}
-
-function frame() {
-  if (mode !== "pause") {
-    const sp = SPEEDS[speed], train = mode === "train";
-    if (sp === Infinity) { const t0 = performance.now(); do { for (let i = 0; i < 300; i++) simStep(sim, train); } while (performance.now() - t0 < 14); }
-    else { acc += sp; while (acc >= 1) { acc--; simStep(sim, train); } }
-  }
-  draw(); updatePanel();
-  if (frameN++ % 20 === 0) drawChart();
-  requestAnimationFrame(frame);
-}
-
-function setMode(m) {
-  mode = m;
-  for (const [id, v] of [["b-train", "train"], ["b-watch", "watch"], ["b-pause", "pause"]]) $(id).setAttribute("aria-pressed", String(mode === v));
-}
-function setSpeed(i) { speed = i; document.querySelectorAll("[data-speed]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.speed === i))); }
-function changeTickets(d) {
-  setTickets(sim, sim.k + d);
-  $("o-tickets").textContent = sim.k;
-  $("b-tminus").disabled = sim.k <= MIN_TICKETS; $("b-tplus").disabled = sim.k >= MAX_TICKETS;
-}
-$("b-train").onclick = () => setMode("train");
-$("b-watch").onclick = () => { setMode("watch"); setSpeed(0); sim.e = newEnv(sim.k, sim.e.placed); sim.s = null; };
-$("b-pause").onclick = () => setMode("pause");
-$("b-reset").onclick = () => { sim = makeSim(sim.k); drawChart(); };
-$("b-tminus").onclick = () => changeTickets(-1);
-$("b-tplus").onclick = () => changeTickets(1);
-document.querySelectorAll("[data-speed]").forEach(b => b.onclick = () => setSpeed(+b.dataset.speed));
-window.addEventListener("resize", drawChart);
-
-if (/test/.test(location.search + location.hash)) { const r = runTests(); $("tests").hidden = false; $("tests").textContent = r.join("\n"); console.log(r.join("\n")); }
-requestAnimationFrame(frame);
-</script>
+<script src="js/core.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

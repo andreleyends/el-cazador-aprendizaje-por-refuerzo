@@ -9,4 +9,4 @@ Un superviviente aprende desde cero, con **Q-learning tabular**, a recoger ticke
 - **Superviviente (`obs`, `act`, `learn`, `simStep`)**: Q-learning, `Q ← Q + α(r + γ·maxQ' − Q)` con α=0.1, γ=0.95 y exploración ε decreciente.
 - Recompensas: +10 por ticket, +50 por escapar, −50 si lo atrapan, −10 si se acaba el tiempo.
 
-Todo está en `index.html` (sin dependencias). Abre `index.html?test` para ver las pruebas automáticas.
+Código en `js/core.js` (IA y reglas), `js/render.js` (gráficos), `js/audio.js` (sonido) y `js/ui.js` (interfaz). Pruebas: `node tests/run.js`, o abre la página con `?test`.
